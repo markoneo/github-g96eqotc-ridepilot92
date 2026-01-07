@@ -273,14 +273,52 @@ export default function Dashboard() {
 
   // Memoized dashboard statistics
   const dashboardStats = useMemo(() => {
-    const today = new Date().toDateString();
+    const today = new Date();
+    const todayString = today.toDateString();
+
+    // Calculate start of the current week (Sunday)
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - today.getDay());
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    // Calculate end of the current week (Saturday)
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+    endOfWeek.setHours(23, 59, 59, 999);
+
     const activeProjects = projects.filter(p => p.status === 'active');
-    const todayCompleted = projects.filter(p => 
-      p.status === 'completed' && new Date(p.date).toDateString() === today
+    const todayCompleted = projects.filter(p =>
+      p.status === 'completed' && new Date(p.date).toDateString() === todayString
     );
     const todayRevenue = todayCompleted.reduce((sum, p) => sum + p.price, 0);
     const availableDrivers = drivers.filter(d => d.status === 'available').length;
-    const weeklyGrowth = Math.floor(Math.random() * 20) + 5;
+
+    // Calculate finished rides this week
+    const finishedThisWeek = projects.filter(p => {
+      if (p.status !== 'completed') return false;
+      const projectDate = new Date(p.date);
+      return projectDate >= startOfWeek && projectDate <= endOfWeek;
+    }).length;
+
+    // Calculate previous week's finished rides for comparison
+    const startOfLastWeek = new Date(startOfWeek);
+    startOfLastWeek.setDate(startOfLastWeek.getDate() - 7);
+    const endOfLastWeek = new Date(startOfWeek);
+    endOfLastWeek.setMilliseconds(endOfLastWeek.getMilliseconds() - 1);
+
+    const finishedLastWeek = projects.filter(p => {
+      if (p.status !== 'completed') return false;
+      const projectDate = new Date(p.date);
+      return projectDate >= startOfLastWeek && projectDate <= endOfLastWeek;
+    }).length;
+
+    // Calculate week-over-week growth percentage
+    let weeklyGrowth = 0;
+    if (finishedLastWeek > 0) {
+      weeklyGrowth = Math.round(((finishedThisWeek - finishedLastWeek) / finishedLastWeek) * 100);
+    } else if (finishedThisWeek > 0) {
+      weeklyGrowth = 100; // If no rides last week but some this week, show 100% growth
+    }
 
     return {
       totalProjects: projects.length,
@@ -288,7 +326,8 @@ export default function Dashboard() {
       completedToday: todayCompleted.length,
       todayRevenue,
       availableDrivers,
-      weeklyGrowth
+      weeklyGrowth,
+      finishedThisWeek
     };
   }, [projects, drivers]);
 
@@ -605,35 +644,29 @@ export default function Dashboard() {
       icon: Activity,
       color: "from-blue-500 to-blue-600",
       bgColor: "from-blue-50 to-blue-100",
-      change: `+${dashboardStats.weeklyGrowth}%`,
-      trend: "up"
+      change: dashboardStats.weeklyGrowth !== 0 ? `${dashboardStats.weeklyGrowth > 0 ? '+' : ''}${dashboardStats.weeklyGrowth}%` : undefined,
+      trend: dashboardStats.weeklyGrowth > 0 ? "up" : dashboardStats.weeklyGrowth < 0 ? "down" : undefined
     },
     {
       title: "Active Projects",
       value: dashboardStats.activeProjects,
       icon: Clock,
       color: "from-amber-500 to-orange-500",
-      bgColor: "from-amber-50 to-orange-100",
-      change: "+8%",
-      trend: "up"
+      bgColor: "from-amber-50 to-orange-100"
     },
     {
       title: "Completed Today",
       value: dashboardStats.completedToday,
       icon: Check,
       color: "from-emerald-500 to-emerald-600",
-      bgColor: "from-emerald-50 to-emerald-100",
-      change: "+12%",
-      trend: "up"
+      bgColor: "from-emerald-50 to-emerald-100"
     },
     {
       title: "Today's Revenue",
       value: `€${dashboardStats.todayRevenue.toFixed(0)}`,
       icon: DollarSign,
-      color: "from-purple-500 to-purple-600",
-      bgColor: "from-purple-50 to-purple-100",
-      change: "+15%",
-      trend: "up"
+      color: "from-slate-500 to-slate-600",
+      bgColor: "from-slate-50 to-slate-100"
     }
   ], [dashboardStats]);
 
@@ -1050,26 +1083,42 @@ export default function Dashboard() {
                   <TrendingUp className="w-5 h-5 text-emerald-400" />
                   <h3 className="text-lg font-bold">Performance</h3>
                 </div>
-                
+
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-300">This Week</span>
-                    <span className="text-emerald-400 font-bold">+{dashboardStats.weeklyGrowth}%</span>
+                    <span className={`font-bold ${
+                      dashboardStats.weeklyGrowth > 0
+                        ? 'text-emerald-400'
+                        : dashboardStats.weeklyGrowth < 0
+                        ? 'text-red-400'
+                        : 'text-slate-400'
+                    }`}>
+                      {dashboardStats.weeklyGrowth > 0 ? '+' : ''}{dashboardStats.weeklyGrowth}%
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-300">Active Drivers</span>
                     <span className="text-blue-400 font-bold">{dashboardStats.availableDrivers}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-300">Completion Rate</span>
-                    <span className="text-yellow-400 font-bold">98%</span>
+                    <span className="text-slate-300">Finished Rides</span>
+                    {dashboardStats.finishedThisWeek > 0 ? (
+                      <span className="text-yellow-400 font-bold">{dashboardStats.finishedThisWeek}</span>
+                    ) : (
+                      <span className="text-slate-500 text-sm italic">No completed rides this week</span>
+                    )}
                   </div>
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-slate-700">
                   <div className="flex items-center gap-2 text-sm text-slate-400">
                     <Star className="w-4 h-4 text-yellow-400" />
-                    <span>Excellent performance this week!</span>
+                    <span>
+                      {dashboardStats.finishedThisWeek > 0
+                        ? 'Excellent performance this week!'
+                        : 'Complete rides to track performance'}
+                    </span>
                   </div>
                 </div>
               </div>
