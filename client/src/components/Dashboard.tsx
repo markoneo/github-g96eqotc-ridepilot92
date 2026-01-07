@@ -294,11 +294,13 @@ export default function Dashboard() {
     const availableDrivers = drivers.filter(d => d.status === 'available').length;
 
     // Calculate finished rides this week
-    const finishedThisWeek = projects.filter(p => {
+    const completedThisWeek = projects.filter(p => {
       if (p.status !== 'completed') return false;
       const projectDate = new Date(p.date);
       return projectDate >= startOfWeek && projectDate <= endOfWeek;
-    }).length;
+    });
+    const finishedThisWeek = completedThisWeek.length;
+    const weeklyRevenue = completedThisWeek.reduce((sum, p) => sum + p.price, 0);
 
     // Calculate previous week's finished rides for comparison
     const startOfLastWeek = new Date(startOfWeek);
@@ -327,7 +329,8 @@ export default function Dashboard() {
       todayRevenue,
       availableDrivers,
       weeklyGrowth,
-      finishedThisWeek
+      finishedThisWeek,
+      weeklyRevenue
     };
   }, [projects, drivers]);
 
@@ -1098,8 +1101,12 @@ export default function Dashboard() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-300">Active Drivers</span>
-                    <span className="text-blue-400 font-bold">{dashboardStats.availableDrivers}</span>
+                    <span className="text-slate-300">Revenue This Week</span>
+                    {dashboardStats.weeklyRevenue > 0 ? (
+                      <span className="text-blue-400 font-bold">€{dashboardStats.weeklyRevenue.toFixed(0)}</span>
+                    ) : (
+                      <span className="text-slate-500 text-sm italic">€0</span>
+                    )}
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-300">Finished Rides</span>
